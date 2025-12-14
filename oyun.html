@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sesleri Ayırt Etme Oyunu</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden; 
+            background-color: #f0f0f0; 
+        }
+
+        /* --- ARKA PLAN KAPSAYICILARI --- */
+        .full-screen-wrapper {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-size: cover;       
+            background-position: center;  
+            background-repeat: no-repeat; 
+            background-attachment: fixed; 
+            z-index: 1; 
+            transform-origin: center center; /* Zoom ortadan olsun */
+        }
+
+        #start-screen-wrapper {
+            background-image: url('ana_menu_arkaplan.png'); 
+        }
+        
+        #game-container { 
+            background-image: url('oyun_ici_arkaplan.png'); 
+            display: none; 
+        }
+
+        /* ZOOM EFEKTİ */
+        @keyframes zoomIntoGame {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(3); opacity: 0; }
+        }
+
+        .zooming-active {
+            animation: zoomIntoGame 0.8s forwards ease-in; 
+            pointer-events: none;
+        }
+        
+        /* ORTAK KUTU STİLİ */
+        .container {
+            background: rgba(255, 251, 240, 0.95); 
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(93, 64, 55, 0.5); 
+            border: 4px solid #BCAAA4; 
+            text-align: center;
+            max-width: 700px;
+            width: 90%;
+            position: relative;
+            transition: background-color 0.5s ease-in-out; 
+            z-index: 2; 
+        }
+
+        /* OYUN KUTUSU İÇİN ÖZEL GÖRÜNÜRLÜK AYARI */
+        /* Başlangıçta görünmez olacak, JS ile 'visible-box' eklenince gelecek */
+        #main-game-box {
+            opacity: 0;
+            transform: translateY(20px); /* Hafif aşağıdan gelsin */
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+        
+        .visible-box {
+            opacity: 1 !important;
+            transform: translateY(0) !important;
+        }
+
+        /* Başlık Fontu */
+        h1 { 
+            font-family: 'Luckiest Guy', cursive; 
+            color: #D32F2F; 
+            text-shadow: 2px 2px 0 #FFEB3B; 
+            font-size: 48px;
+            margin-bottom: 10px; 
+            animation: titleWiggle 3s ease-in-out infinite; 
+        } 
+        
+        @keyframes titleWiggle {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.02) rotate(-1deg); }
+            75% { transform: scale(1.02) rotate(1deg); }
+        }
+        
+        p { color: #6D4C41; font-size: 18px; margin-bottom: 20px; } 
+
+        #welcome-image {
+            max-width: 250px; 
+            height: auto;
+            margin: 10px auto 20px; 
+            display: block;
+        }
+
+        /* --- ÜST BİLGİ ALANI --- */
+        .info-bar {
+            position: absolute;
+            top: 15px; right: 15px;
+            display: flex; gap: 10px; 
+            z-index: 5;
+        }
+        .info-box {
+            font-size: 20px; font-weight: bold; background-color: #fff;
+            padding: 5px 15px; border-radius: 10px; border: 2px solid #D32F2F;
+            display: flex; align-items: center;
+        }
+        #puan-display { color: #4CAF50; border-color: #4CAF50; }
+        #question-display { color: #2196F3; border-color: #2196F3; }
+        #streak-display { color: #9C27B0; border-color: #9C27B0; }
+
+
+        /* --- OYUN İÇİ GEÇİŞ EFEKTLERİ --- */
+        .game-content {
+            transition: filter 0.7s ease-in-out, opacity 0.7s ease-in-out;
+        }
+        .blur-content {
+            filter: blur(5px);
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        
+        .start-btn-group { display: flex; flex-direction: column; gap: 15px; align-items: center; }
+        .big-btn { padding: 15px 50px; font-size: 22px; border-radius: 50px; cursor: pointer; width: 80%; max-width: 300px; font-weight: bold; transition: transform 0.2s, box-shadow 0.2s; color: white; border: none; }
+        .btn-difficulty { background-color: #2196F3; box-shadow: 0 5px #0d47a1; } 
+        .btn-difficulty:hover { transform: scale(1.05); }
+        .btn-about { background-color: #FF9800; box-shadow: 0 5px #EF6C00; } 
+        .btn-about:hover { transform: scale(1.05); }
+
+        .modal { display: none; position: fixed; z-index: 10; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); align-items: center; justify-content: center; }
+        .modal-content { background-color: #fff; padding: 30px; border: 5px solid #FF9800; border-radius: 20px; width: 80%; max-width: 500px; text-align: center; position: relative; }
+        .close-btn { position: absolute; top: 5px; right: 15px; color: #aaa; font-size: 35px; font-weight: bold; cursor: pointer; }
+        .close-btn:hover { color: red; }
+        
+        .difficulty-options { display: flex; flex-direction: column; gap: 15px; margin-top: 20px; }
+        .difficulty-btn { padding: 12px; font-size: 20px; border-radius: 10px; cursor: pointer; color: white; font-weight: bold; border: none; }
+        .btn-easy { background-color: #4CAF50; box-shadow: 0 4px #2E7D32; }
+        .btn-medium { background-color: #FF9800; box-shadow: 0 4px #EF6C00; }
+        .btn-hard { background-color: #F44336; box-shadow: 0 4px #D32F2F; }
+
+        .visual-area { display: flex; justify-content: center; gap: 30px; margin-bottom: 20px; margin-top: 20px;}
+        .sound-box { width: 130px; height: 130px; border: 4px solid #BCAAA4; border-radius: 15px; display: flex; align-items: center; justify-content: center; background-color: #fff; overflow: hidden; transition: all 0.3s; transform: scale(1); }
+        .sound-box img { max-width: 90%; max-height: 90%; object-fit: contain; }
+        .playing-now { border-color: #FF9800; animation: pulseGlow 1.5s infinite; transition: none; } 
+        @keyframes pulseGlow { 0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(255, 152, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); } }
+        
+        .choices { display: flex; justify-content: center; gap: 20px; opacity: 0.5; pointer-events: none; transition: opacity 0.3s; }
+        .active-choices { opacity: 1; pointer-events: all; } 
+        .choice-btn { flex: 1; padding: 15px; font-size: 30px; border-radius: 15px; cursor: pointer; color: white; height: 100px; justify-content: center; font-weight: bold; border: none; }
+        .choice-btn:hover { transform: translateY(-2px); box-shadow: 0 7px rgba(0,0,0,0.3); }
+        
+        .btn-same { background-color: #2196F3; box-shadow: 0 5px #0d47a1; } 
+        .btn-diff { background-color: #E91E63; box-shadow: 0 5px #880e4f; } 
+        
+        #feedback { margin-top: 20px; font-size: 20px; font-weight: bold; min-height: 30px; color: #5D4037; }
+
+        /* Sesleri Dinle Butonu */
+        #listen-btn {
+            font-size: 24px; padding: 15px 40px; color: white; border: none; 
+            border-radius: 50px; cursor: pointer; margin-bottom: 20px; font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+            background: linear-gradient(180deg, #FFC107 0%, #FF9800 100%); 
+            box-shadow: 0 8px 0 #E65100, 0 10px 20px rgba(0, 0, 0, 0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        #listen-btn:active { box-shadow: 0 4px 0 #E65100, 0 5px 10px rgba(0, 0, 0, 0.3); transform: translateY(4px); }
+        #listen-btn:disabled { background: #BCAAA4; box-shadow: none; transform: none; cursor: not-allowed; opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen-wrapper" class="full-screen-wrapper">
+        
+        <div class="container" id="start-screen">
+            <h1>Sesleri Ayırt Etme Oyunu</h1>
+            <p>Sesleri dinle, benzerlikleri ve farklılıkları bul!</p>
+            
+            <img id="welcome-image" src="hosgeldiniz_vektor.png" alt="Hoş Geldiniz">
+
+            <div class="start-btn-group">
+                <button class="big-btn btn-difficulty" onclick="openDifficulty()">⭐ ZORLUK SEÇ</button>
+                <button class="big-btn btn-about" onclick="openAbout()">ℹ HAKKINDA</button>
+            </div>
+        </div>
+    </div> 
+    
+    <div id="difficulty-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeDifficulty()">&times;</span>
+            <h2>Zorluk Seviyesi Seç</h2>
+            <p>Kaç soru çözmek istersin?</p>
+            <div class="difficulty-options">
+                <button class="difficulty-btn btn-easy" onclick="startGame(10)">Kolay (10 Soru)</button>
+                <button class="difficulty-btn btn-medium" onclick="startGame(15)">Orta (15 Soru)</button>
+                <button class="difficulty-btn btn-hard" onclick="startGame(20)">Zor (20 Soru)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="about-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeAbout()">&times;</span>
+            <h2>Proje Hakkında</h2>
+            <p class="about-text">
+                Ondokuz Mayıs Üniversitesi <br>
+                Özel Eğitim Öğretmenliği <br>
+                4. Sınıf Öğrencisi <br>
+                <strong>Abdullah Arslan</strong> <br>
+                tarafından yapay zeka destekli yapılmıştır.
+            </p>
+        </div>
+    </div>
+
+    <div id="game-container" class="full-screen-wrapper">
+        
+        <div class="container" id="main-game-box">
+        
+            <div id="game-content" class="game-content">
+
+                <div class="info-bar">
+                     <div id="question-display" class="info-box">Soru: 1 / 10</div>
+                     <div id="puan-display" class="info-box">Puan: 0</div>
+                     <div id="streak-display" class="info-box">Seri: 0</div> 
+                </div>
+                
+                <h1>Sesler Aynı mı, Farklı mı?</h1>
+                
+                <div class="visual-area">
+                    <div id="box1" class="sound-box"><img src="kutu.png" alt="Kutu"></div>
+                    <div id="box2" class="sound-box"><img src="kutu.png" alt="Kutu"></div>
+                </div>
+
+                <button id="listen-btn" onclick="playSequence()">🔊 Sesleri Dinle</button>
+
+                <div class="choices" id="choices-area">
+                    <button class="choice-btn btn-same" onclick="checkAnswer('ayni')">
+                        AYNI
+                    </button>
+                    <button class="choice-btn btn-diff" onclick="checkAnswer('farkli')">
+                        FARKLI
+                    </button>
+                </div>
+
+                <div id="feedback">Hazır mısın?</div>
+            </div>
+        </div> 
+        
+        <div id="feedback-image" style="display: none;"></div> 
+    </div> 
+    
+    <div id="score-modal" class="modal">
+        <div class="modal-content">
+            <h2>🎉 Oyun Bitti! 🎉</h2>
+            <p>Gösterdiğin başarı:</p>
+            <div id="final-score"></div>
+            <button class="restart-btn" onclick="location.reload()">TEKRAR OYNA</button>
+        </div>
+    </div>
+
+    <script>
+        // --- SAYFA YÖNETİMİ ---
+        const difficultyModal = document.getElementById('difficulty-modal');
+        const gameContent = document.getElementById('game-content');
+        const startScreenWrapper = document.getElementById('start-screen-wrapper');
+        const startScreenBox = document.getElementById('start-screen'); // Ana menü kutusu
+        const gameContainer = document.getElementById('game-container');
+        const mainGameBox = document.getElementById('main-game-box');
+        
+        let totalQuestions = 10; 
+        
+        function openDifficulty() { 
+            difficultyModal.style.display = 'flex'; 
+        }
+        function closeDifficulty() { 
+            difficultyModal.style.display = 'none'; 
+        }
+        function openAbout() { 
+            document.getElementById('about-modal').style.display = 'flex'; 
+        }
+        function closeAbout() { 
+            document.getElementById('about-modal').style.display = 'none';
+        }
+        
+        // --- KRİTİK GÜNCELLEME: OYUNU BAŞLATMA VE GEÇİŞ ---
+        function startGame(count) {
+            totalQuestions = count; 
+            difficultyModal.style.display = 'none'; // Modalı kapat
+            
+            // 1. ADIM: Menüdeki beyaz kutuyu ANINDA yok et.
+            // Ekranda sadece ana menü arkaplan resmi kalacak.
+            startScreenBox.style.display = 'none';
+
+            // 2. ADIM: Kalan arkaplan resmine zoom efektini uygula
+            startScreenWrapper.classList.add('zooming-active');
+            
+            // 3. ADIM: Efektin bitmesini bekle (0.8s)
+            setTimeout(() => {
+                // Eski arkaplanı tamamen gizle
+                startScreenWrapper.style.display = 'none'; 
+                startScreenWrapper.classList.remove('zooming-active'); 
+                
+                // Yeni oyun arkaplanını göster
+                gameContainer.style.display = 'flex'; 
+                
+                // 4. ADIM: Oyun kutusunu sahneye yumuşakça sok (Fade In)
+                setTimeout(() => {
+                    mainGameBox.classList.add('visible-box');
+                }, 50); // Küçük bir gecikme transition'ın tetiklenmesi için şarttır
+
+                initializeGame(); 
+            }, 800); 
+        }
+
+        // --- OYUN MANTIĞI ---
+        const sounds = {
+            'kedi': { aud: 'kedi.mp3', img: 'kedi.png' },
+            'kopek': { aud: 'kopek.mp3', img: 'kopek.png' },
+            'kus': { aud: 'kus.mp3', img: 'kus.png' },
+            'inek': { aud: 'inek.mp3', img: 'inek.png' },
+            'koyun': { aud: 'koyun.mp3', img: 'koyun.png' },
+            'ordek': { aud: 'ordek.mp3', img: 'ordek.png' },
+            'horoz': { aud: 'horoz.mp3', img: 'horoz.png' },
+            'araba': { aud: 'araba.mp3', img: 'araba.png' },
+            'zil': { aud: 'zil.mp3', img: 'zil.png' },
+            'dogru': 'alkis.mp3'
+        };
+
+        const soundKeys = ['kedi', 'kopek', 'kus', 'inek', 'koyun', 'ordek', 'horoz', 'araba', 'zil'];
+        
+        let currentQuestionIndex = 0; 
+        let isPlaying = false;
+        let puan = 0; 
+        let currentStreak = 0; 
+        let currentQ = null; 
+        
+        const container = document.getElementById('main-game-box');
+        const choicesArea = document.getElementById('choices-area'); 
+        const listenBtn = document.getElementById('listen-btn'); 
+        const puanDisplay = document.getElementById('puan-display'); 
+        const questionDisplay = document.getElementById('question-display'); 
+        const streakDisplay = document.getElementById('streak-display'); 
+
+        
+        function generateRandomQuestion() {
+            const isSame = Math.random() < 0.5; 
+            const randomIndex1 = Math.floor(Math.random() * soundKeys.length);
+            const s1 = soundKeys[randomIndex1];
+            let s2 = s1;
+            let type = 'ayni';
+
+            if (!isSame) {
+                type = 'farkli';
+                let randomIndex2;
+                do {
+                    randomIndex2 = Math.floor(Math.random() * soundKeys.length);
+                    s2 = soundKeys[randomIndex2];
+                } while (s1 === s2); 
+            }
+
+            return { s1: s1, s2: s2, type: type };
+        }
+
+        function updateDisplays() {
+            questionDisplay.innerText = `Soru: ${currentQuestionIndex + 1} / ${totalQuestions}`;
+            puanDisplay.innerText = `Puan: ${puan}`;
+            streakDisplay.innerText = `Seri: ${currentStreak}`; 
+        }
+        
+        function initializeGame() {
+            currentQuestionIndex = 0;
+            puan = 0;
+            currentStreak = 0;
+            currentQ = generateRandomQuestion();
+            updateDisplays();
+            
+            container.style.backgroundColor = "rgba(255, 251, 240, 0.95)";
+            listenBtn.innerText = "🔊 Sesleri Dinle"; 
+            listenBtn.disabled = false; 
+            choicesArea.classList.remove('active-choices'); 
+            document.getElementById('feedback').innerText = "Hazır olduğunda butona bas.";
+            document.getElementById('box1').innerHTML = '<img src="kutu.png">';
+            document.getElementById('box2').innerHTML = '<img src="kutu.png">';
+            
+            gameContent.classList.remove('blur-content');
+        }
+        
+        document.addEventListener('DOMContentLoaded', updateDisplays); 
+
+        function playSequence() {
+            if (isPlaying) return;
+            isPlaying = true;
+            
+            const box1 = document.getElementById('box1');
+            const box2 = document.getElementById('box2');
+            const feedback = document.getElementById('feedback');
+
+            container.style.backgroundColor = "rgba(255, 251, 240, 0.95)";
+            feedback.innerText = "Dinle...";
+            choicesArea.classList.remove('active-choices'); 
+            
+            box1.innerHTML = '<img src="kutu.png">';
+            box2.innerHTML = '<img src="kutu.png">';
+            box1.classList.remove('playing-now');
+            box2.classList.remove('playing-now');
+            listenBtn.disabled = true; 
+            
+            const q = currentQ; 
+            box1.classList.add('playing-now'); 
+            new Audio(sounds[q.s1].aud).play();
+
+            setTimeout(() => { box1.classList.remove('playing-now'); }, 1500);
+
+            setTimeout(() => {
+                box2.classList.add('playing-now'); 
+                new Audio(sounds[q.s2].aud).play();
+            }, 2000);
+
+            setTimeout(() => {
+                box2.classList.remove('playing-now'); 
+                isPlaying = false;
+                listenBtn.disabled = false; 
+                listenBtn.innerText = "Tekrar Dinle";
+                choicesArea.classList.add('active-choices'); 
+                feedback.innerText = "Karar ver: Aynı mı, Farklı mı?";
+            }, 4000);
+        }
+
+        function checkAnswer(answer) {
+            const q = currentQ; 
+            const feedback = document.getElementById('feedback');
+            const box1 = document.getElementById('box1');
+            const box2 = document.getElementById('box2');
+            
+            choicesArea.classList.remove('active-choices'); 
+            listenBtn.disabled = true; 
+
+            if (answer === q.type) {
+                feedback.innerText = "Harikasın! Doğru cevap!";
+                container.style.backgroundColor = "#E8F5E9"; 
+                
+                box1.innerHTML = `<img src="${sounds[q.s1].img}" class="pop-out-anim">`;
+                box2.innerHTML = `<img src="${sounds[q.s2].img}" class="pop-out-anim">`;
+                
+                try { new Audio(sounds['dogru']).play(); } catch(e){}
+                
+                puan++; 
+                currentStreak++; 
+                updateDisplays(); 
+                
+                setTimeout(() => { nextQuestion(); }, 3000);
+            } else {
+                feedback.innerText = "Tekrar dene!";
+                container.style.backgroundColor = "#FFEBEE"; 
+                
+                currentStreak = 0; 
+                updateDisplays(); 
+                
+                setTimeout(() => {
+                    choicesArea.classList.add('active-choices'); 
+                    listenBtn.disabled = false; 
+                    container.style.backgroundColor = "rgba(255, 251, 240, 0.95)";
+                    feedback.innerText = "Karar ver: Aynı mı, Farklı mı?"; 
+                }, 2000);
+            }
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex >= totalQuestions) {
+                showScoreScreen(); 
+                return;
+            }
+            
+            gameContent.classList.add('blur-content'); 
+            
+            setTimeout(() => {
+                currentQ = generateRandomQuestion(); 
+
+                container.style.backgroundColor = "rgba(255, 251, 240, 0.95)";
+                listenBtn.innerText = "🔊 Sesleri Dinle"; 
+                listenBtn.disabled = false; 
+                choicesArea.classList.remove('active-choices'); 
+                document.getElementById('feedback').innerText = "Hazır olduğunda butona bas.";
+                document.getElementById('box1').innerHTML = '<img src="kutu.png">';
+                document.getElementById('box2').innerHTML = '<img src="kutu.png">';
+                
+                updateDisplays(); 
+                
+                gameContent.classList.remove('blur-content');
+
+            }, 700); 
+        }
+        
+        function showScoreScreen() {
+            // Sadece içeriği gizle, arkaplan kalsın
+            mainGameBox.style.display = 'none'; 
+
+            const scoreModal = document.getElementById('score-modal');
+            const scoreText = `${puan} / ${totalQuestions}`;
+            document.getElementById('final-score').innerText = scoreText;
+            
+            scoreModal.style.display = 'flex'; 
+        }
+    </script>
+</body>
+</html>
